@@ -1,0 +1,79 @@
+{
+    "asset": {
+        "version": "0.0"
+    },
+    "geometricError": 8.0,
+    "root": {
+        "boundingVolume": {
+            "sphere": [
+                -1584.0103913042,
+                559.0527826087,
+                7.5626859791,
+                23.25283654745605
+            ]
+        },
+        "refine": "replace",
+        "geometricError": 4.0,
+        "content": {
+            "url": "tile_3_16_0_tex.b3dm"
+        },
+        "children": [
+            {
+                "boundingVolume": {
+                    "sphere": [
+                        -1591.8228913042,
+                        551.2402826087,
+                        6.8381541934,
+                        12.165569527388728
+                    ]
+                },
+                "geometricError": 2.0,
+                "content": {
+                    "url": "tile_4_16_0_tex.json"
+                }
+            },
+            {
+                "boundingVolume": {
+                    "sphere": [
+                        -1591.8228913042,
+                        566.8652826087,
+                        12.0509706665,
+                        11.381067614383055
+                    ]
+                },
+                "geometricError": 2.0,
+                "content": {
+                    "url": "tile_4_16_2_tex.json"
+                }
+            },
+            {
+                "boundingVolume": {
+                    "sphere": [
+                        -1576.1978913042,
+                        551.2402826087,
+                        6.5703462675,
+                        12.655599621221793
+                    ]
+                },
+                "geometricError": 2.0,
+                "content": {
+                    "url": "tile_4_18_0_tex.json"
+                }
+            },
+            {
+                "boundingVolume": {
+                    "sphere": [
+                        -1576.1978913042,
+                        566.8652826087,
+                        8.50228050515,
+                        12.053108433838189
+                    ]
+                },
+                "geometricError": 2.0,
+                "content": {
+                    "url": "tile_4_18_2_tex.json"
+                }
+            }
+        ]
+    }
+}

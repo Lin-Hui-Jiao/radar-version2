@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <!-- Use correct character set. -->
+    <meta charset="utf-8">
+    <!-- Tell IE to use the latest, best version. -->
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <!-- Make the application on mobile take up the full browser screen and disable user scaling. -->
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no">
+    <title>测试merge_b3dm</title>
+    <!-- <link rel="stylesheet" href="../Source/Widgets/widgets.css"> -->
+    <style>
+        @import url(./Source/Widgets/widgets.css);
+
+        html,
+        body,
+        #cesiumContainer {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        /* 海拔高度控制面板样式 */
+        #altitudeControlPanel {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(42, 42, 42, 0.9);
+            border-radius: 8px;
+            padding: 15px;
+            min-width: 280px;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+        }
+
+        #altitudeControlPanel h3 {
+            margin: 0 0 15px 0;
+            font-size: 16px;
+            color: #48b;
+            border-bottom: 1px solid #555;
+            padding-bottom: 8px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 13px;
+            color: #ccc;
+        }
+
+        .control-group select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #555;
+            border-radius: 4px;
+            background: #333;
+            color: #fff;
+            font-size: 13px;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            margin: 5px 0;
+        }
+
+        .control-group input[type="checkbox"] {
+            margin-right: 8px;
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .control-buttons button {
+            flex: 1;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 4px;
+            background: #48b;
+            color: white;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .control-buttons button:hover {
+            background: #369;
+        }
+
+        .control-buttons button:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+
+        .info-display {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+
+        .info-display .current-info {
+            color: #4a4;
+        }
+    </style>
+</head>
+
+<body>
+<div id="cesiumContainer"></div>
+
+<!-- 海拔高度控制面板 -->
+<div id="altitudeControlPanel">
+    <h3>🏔️ 海拔高度数据显示</h3>
+
+    <div class="control-group">
+        <label for="altitudeSelect">选择海拔高度：</label>
+        <select id="altitudeSelect">
+            <option value="">请选择...</option>
+        </select>
+    </div>
+
+    <div class="control-group">
+        <label for="alphaSlider">透明度: <span id="alphaValue">0.8</span></label>
+        <input type="range" id="alphaSlider" min="0.2" max="1.0" step="0.05" value="0.8">
+    </div>
+
+    <div class="control-group">
+        <label>
+            <input type="checkbox" id="visibilityToggle" checked> 显示图片
+        </label>
+    </div>
+
+    <div class="control-group">
+        <label for="screenshotResolution">截图分辨率：</label>
+        <select id="screenshotResolution">
+            <option value="1920x1080">1920x1080 (标准HD)</option>
+            <option value="2560x1440">2560x1440 (2K)</option>
+            <option value="3840x2160">3840x2160 (4K)</option>
+            <option value="current">当前窗口大小</option>
+        </select>
+    </div>
+
+    <div class="control-buttons">
+        <button id="clearBtn">清除显示</button>
+        <button id="resetBtn">重置视角</button>
+    </div>
+
+    <div class="control-buttons">
+        <button id="screenshotBtn" style="background: #2a8;">📸 导出PNG截图</button>
+    </div>
+
+    <div class="info-display">
+        <div>原有功能：地表数据显示</div>
+        <div class="current-info" id="currentInfo">当前：未选择</div>
+    </div>
+</div>
+</body>
+<script>
+    window.CESIUM_BASE_URL = './Source'
+</script>
+<script src="./AltitudeImageManager.js"></script>
+<script type="module">
+    import * as Cesium from "./Source/Cesium.js"
+    Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI2NmMxMTllNi0wOWU1LTQzMzgtYTA0MC02OTBkNDJmNzNkYmMiLCJpZCI6MzQyMzAsImlhdCI6MTYzMDMzMDQ0N30.E_MM3nJ3-7tMf9wkoZcbMeZkSVujWZiPGAUr1n3g7M8';
+    // eslint-disable-next-line es/no-block-scoped-variables
+    const osmImageryProvider = new Cesium.OpenStreetMapImageryProvider({
+        url: 'https://a.tile.openstreetmap.org/'
+    });
+    // eslint-disable-next-line es/no-block-scoped-variables
+    const osmImageryLayer = new Cesium.ImageryLayer(osmImageryProvider);
+    var viewer = new Cesium.Viewer('cesiumContainer', {
+        infoBox: false,
+        baseLayerPicker: true,
+        imageryLayer: osmImageryLayer,
+        shouldAnimate: true,
+        timeline: true
+    });
+    viewer._cesiumWidget._creditContainer.style.display = "none";
+    viewer.scene.globe.depthTestAgainstTerrain = false;
+
+    viewer.scene.globe.enableLighting = true;
+    viewer.scene.debugShowFramesPerSecond = true;
+    // viewer.extend(Cesium.viewerCesiumInspectorMixin);
+    window.camera = viewer.camera;
+    window.nameRecord = [];
+    window.fps = [];
+
+
+    // eslint-disable-next-line es/no-block-scoped-variables
+    let t0 = 0;
+    // eslint-disable-next-line es/no-block-scoped-variables
+    let t3 = 0;
+    // var urls = ["tileset_myself.json","tileset_myself2.json"];
+    // var urls = ["1_2/tileset.json","1_4_2/tileset.json","10_2/tileset.json"];
+    //var urls = ["test.json"];// 定义要加载的 3D Tileset 文件的 URL 列表
+    // var urls=["tile_23_26_CESIUM/tileset.json","tile_23_27_CESIUM/tileset.json","tile_24_26_CESIUM/tileset.json","tile_24_27_CESIUM/tileset.json",
+    //     "tile_33_27_CESIUM/tileset.json","tile_32_27_CESIUM/tileset.json","tile_31_27_CESIUM/tileset.json","tile_30_27_CESIUM/tileset.json",
+    //     "tile_33_26_CESIUM/tileset.json","tile_32_26_CESIUM/tileset.json","tile_31_26_CESIUM/tileset.json","tile_30_26_CESIUM/tileset.json",
+    // ]
+    var urls=["tile_23_26_CESIUM/tileset.json","tile_23_27_CESIUM/tileset.json","tile_24_26_CESIUM/tileset.json","tile_24_27_CESIUM/tileset.json",
+        "tile_23_28_CESIUM/tileset.json","tile_24_28_CESIUM/tileset.json"
+    ]
+    // var urls = ["tileset4parts.json"];
+    // var urls = ["tileset.json"]
+    var tileset, tmp3dTileset;// 声明变量用于存储 3D Tileset 对象
+    // eslint-disable-next-line es/no-block-scoped-variables
+    for(let i = 0; i < urls.length; i++){
+        t0 = performance.now();// 记录当前时间，作为加载开始时间
+        // 创建新的 Cesium3DTileset 对象，加载指定的 URL
+        tmp3dTileset = new Cesium.Cesium3DTileset({
+            url: './SampleData/hk/' + urls[i],
+            debugShowRenderingStatistics:false,
+            debugShowUrl:false,
+            debugShowBoundingVolume:false
+        });
+        // 将 3D Tileset 添加到场景中
+        tileset = viewer.scene.primitives.add(tmp3dTileset);
+        // eslint-disable-next-line no-loop-func
+        // 当所有 Tileset 完全加载后触发的事件
+        tileset.allTilesLoaded.addEventListener(function() {
+            t3 = performance.now();// 记录当前时间，作为加载结束时间
+            // console.log('All tiles are loaded!');
+            console.log("tilesLoaded:", tileset.tilesLoaded);
+            console.log("t0  : ", t0);
+            console.log("t3  : ", t3);
+            console.log(" delta ", t3 - t0);
+            console.log(window.nameRecord);
+        });
+    }
+    // 雷达位置标记点
+    viewer.entities.add({
+        name: '雷达位置',
+        position: Cesium.Cartesian3.fromDegrees(114.1670, 22.2806, 164.55),
+        point: {
+            pixelSize: 15,  // 点的大小
+            color: Cesium.Color.RED,  // 点的颜色
+            outlineColor: Cesium.Color.WHITE,  // 边框颜色
+            outlineWidth: 2  // 边框宽度
+        },
+        label: {
+            text: 'Radar Position(114.1670°, 22.2806°, 164.55m)',  // 标签文本
+            font: '14pt sans-serif',  // 字体
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,  // 样式
+            outlineWidth: 2,
+            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,  // 垂直对齐
+            pixelOffset: new Cesium.Cartesian2(0, -20),  // 偏移量
+            fillColor: Cesium.Color.RED,  // 文字颜色
+            outlineColor: Cesium.Color.BLACK  // 文字边框颜色
+        }
+    });
+
+
+    //------------------------------------------------海拔高度图片显示模块--------------------------------------------------------------------
+
+    // 定义覆盖区域的范围（500*500米）
+    var rectangle = Cesium.Rectangle.fromDegrees(
+        114.164571, // west 经度 500*500范围的
+        22.278365,  // south 纬度
+        114.169422, // east 经度
+        22.28288  // north 纬度
+    );
+
+    // 海拔高度图片管理器
+    var altitudeImageManager;
+
+    // 原有地表数据显示（保留原有功能）
+    var originalGroundPrimitive = null;
+
+    // 初始化海拔高度管理器
+    tileset.readyPromise.then(function() {
+        // 创建海拔高度管理器，传入Cesium对象
+        altitudeImageManager = new AltitudeImageManager(viewer, rectangle, Cesium);
+
+        // 显示原有的地表数据（164米高度的功率密度数据）
+        showOriginalGroundData();
+
+        // 初始化控制面板
+        initializeControlPanel();
+
+        console.log('海拔高度图片显示模块已初始化');
+    });
+
+    // 显示原有地表数据的函数
+    function showOriginalGroundData() {
+        var imageUrl = './SampleData/hk/capable_fixed_height_power_density_15m_h_164.png';
+
+        var customMaterial = new Cesium.Material({
+            fabric: {
+                type: 'Image',
+                uniforms: {
+                    image: imageUrl,
+                    alpha: 0.5 // 透明度，确保原始贴图可见
+                },
+                components: {
+                    diffuse: 'texture2D(image, vec2(materialInput.st.s, materialInput.st.t)).rgb',
+                    alpha: 'texture2D(image, vec2(materialInput.st.s, materialInput.st.t)).a * alpha'
+                }
+            }
+        });
+
+        // 创建原有的GroundPrimitive
+        originalGroundPrimitive = viewer.scene.primitives.add(new Cesium.GroundPrimitive({
+            geometryInstances: new Cesium.GeometryInstance({
+                geometry: new Cesium.RectangleGeometry({
+                    rectangle: rectangle
+                }),
+                id: 'original_ground_heatmap'
+            }),
+            appearance: new Cesium.MaterialAppearance({
+                material: customMaterial
+            })
+        }));
+    }
+
+    // 初始化控制面板
+    function initializeControlPanel() {
+        const altitudeSelect = document.getElementById('altitudeSelect');
+        const alphaSlider = document.getElementById('alphaSlider');
+        const alphaValue = document.getElementById('alphaValue');
+        const visibilityToggle = document.getElementById('visibilityToggle');
+        const clearBtn = document.getElementById('clearBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const currentInfo = document.getElementById('currentInfo');
+
+        // 填充海拔高度选项
+        const configs = altitudeImageManager.getAltitudeConfigs();
+        configs.forEach(config => {
+            const option = document.createElement('option');
+            option.value = config.id; // 使用ID作为值
+            option.textContent = `${config.altitude}米 - ${config.name}`;
+            altitudeSelect.appendChild(option);
+        });
+
+        // 海拔高度选择事件
+        altitudeSelect.addEventListener('change', function() {
+            const selectedId = this.value;
+            if (selectedId) {
+                // 隐藏原有地表数据
+                if (originalGroundPrimitive) {
+                    originalGroundPrimitive.show = false;
+                }
+
+                // 显示选择的海拔高度图片（通过ID）
+                const alpha = parseFloat(alphaSlider.value);
+                altitudeImageManager.showImageById(selectedId, alpha);
+
+                // 更新显示信息
+                const config = altitudeImageManager.getCurrentConfig();
+                if (config) {
+                    currentInfo.textContent = `当前：${config.name} (${config.altitude}米)`;
+                }
+            } else {
+                // 恢复原有地表数据显示
+                altitudeImageManager.removeCurrent();
+                if (originalGroundPrimitive) {
+                    originalGroundPrimitive.show = true;
+                }
+                currentInfo.textContent = '当前：原有地表数据';
+            }
+        });
+
+        // 透明度滑块事件
+        alphaSlider.addEventListener('input', function() {
+            const alpha = parseFloat(this.value);
+            alphaValue.textContent = alpha.toFixed(1);
+            if (altitudeImageManager && altitudeImageManager.getCurrentAltitude() !== null) {
+                altitudeImageManager.updateAlpha(alpha);
+            }
+        });
+
+        // 显示/隐藏切换事件
+        visibilityToggle.addEventListener('change', function() {
+            altitudeImageManager.setVisible(this.checked);
+            if (originalGroundPrimitive) {
+                originalGroundPrimitive.show = this.checked;
+            }
+        });
+
+        // 清除显示按钮事件
+        clearBtn.addEventListener('click', function() {
+            altitudeImageManager.removeCurrent();
+            if (originalGroundPrimitive) {
+                originalGroundPrimitive.show = false;
+            }
+            altitudeSelect.value = '';
+            currentInfo.textContent = '当前：已清除';
+        });
+
+        // 重置视角按钮事件
+        resetBtn.addEventListener('click', function() {
+            viewer.camera.flyTo({
+                destination: rectangle
+            });
+        });
+
+        // 初始显示信息
+        currentInfo.textContent = '当前：原有地表数据 (164米功率密度)';
+    }
+
+    //---------------------------------------------------------------加载curve-----------------------------------------------------------------
+
+    // // 加载曲线的点，画出炮弹轨迹点
+    // //读取CSV文件：将CSV文件中的经纬度和高度数据读取到数组中。
+    // //将点转换为Cesium的实体：使用Cesium的 Cesium.Entity 来表示这些点。
+    // //将点添加到Cesium的Viewer中：将实体添加到Cesium的 viewer.entities 中，使其在地图上显示。
+    // // 加载CSV文件并将点连接成线
+
+    //
+    // function loadCsvDataAsPolyline(csvUrl, color) {
+    //     return fetch(csvUrl)
+    //         .then(response => response.text())
+    //         .then(text => {
+    //             var positions = [];
+    //             var rows = text.split('\n');
+    //             rows.forEach(row => {
+    //                 var columns = row.split(',');
+    //                 if (columns.length >= 3) {
+    //                     var longitude = parseFloat(columns[0]);
+    //                     var latitude = parseFloat(columns[1]);
+    //                     var height = parseFloat(columns[2]);
+    //
+    //                     var position = Cesium.Cartesian3.fromDegrees(longitude, latitude, height);
+    //                     positions.push(position);
+    //                 }
+    //             });
+    //
+    //             if (positions.length > 0) {
+    //                 viewer.entities.add({
+    //                     polyline: {
+    //                         positions: positions,
+    //                         width: 3,
+    //                         material: color
+    //                     }
+    //                 });
+    //             }
+    //         });
+    // }
+    //
+    // // 加载两个CSV文件并绘制线段
+    // //loadCsvDataAsPolyline('../Apps/SampleData/hk/csv/curve_179_119_17_viewshedPoints1.csv', Cesium.Color.GREEN);
+    // //loadCsvDataAsPolyline('../Apps/SampleData/hk/csv/curve_179_119_17_unviewshed_points1.csv', Cesium.Color.RED);
+    // loadCsvDataAsPolyline('./SampleData/hk/csv/curve_93_231_16_viewshedPoints.csv', Cesium.Color.GREEN);
+    // loadCsvDataAsPolyline('./SampleData/hk/csv/curve_93_231_16_unviewshed_points.csv', Cesium.Color.RED);
+    //
+
+    //范围中心
+    var result = viewer.camera.pickEllipsoid(new Cesium.Cartesian2(viewer.canvas.clientWidth / 2, viewer.canvas
+        .clientHeight / 2));
+    var curPosition = Cesium.Ellipsoid.WGS84.cartesianToCartographic(result);
+    var lon = curPosition.longitude * 180 / Math.PI;
+    var lat = curPosition.latitude * 180 / Math.PI;
+    console.log("中心点:"+"经度：" + lon +" "+ "纬度："+lat);
+
+    //112.933826,28.155482,4847,358.34,-87.72,0.00
+    viewer.camera.setView({
+        // Cesium的坐标是以地心为原点，一向指向南美洲，一向指向亚洲，一向指向北极州
+        // fromDegrees()方法，将经纬度和高程转换为世界坐标
+        //destination:Cesium.Cartesian3.fromDegrees(112.933826,28.155482,4847), //长沙
+        destination:Cesium.Cartesian3.fromDegrees(114.176,22.282), //hk
+        orientation:{
+            // 指向
+            heading:Cesium.Math.toRadians(46.81),
+            // 视角
+            pitch:Cesium.Math.toRadians(-45),
+            roll:0.00
+        }
+        //测试 CesiumLab方向 112.949357,28.146201,3892,331.36,-59.99,359.85
+        // 112.949127,28.143322,3891,331.36,-59.99,0.00
+        // destination:Cesium.Cartesian3.fromDegrees( 112.949357,28.146201,3892), //长沙
+        // orientation:{
+        //   // 指向
+        //   heading:Cesium.Math.toRadians(331.36),
+        //   // 视角
+        //   pitch:Cesium.Math.toRadians(-59.99),
+        //   roll:0.0
+        // }
+    });
+    console.log("全景")
+
+    // // 112.935288,28.153232,1740,358.34,-87.72,0.00
+    // setTimeout(()=>{
+    //   viewer.camera.flyTo({
+    //    	destination: Cesium.Cartesian3.fromDegrees( 112.935288,28.153232,1740), //经度、纬度、高度
+    //    	orientation: {
+    //       heading:Cesium.Math.toRadians(358.34),
+    //       pitch:Cesium.Math.toRadians(-87.72),
+    //       roll:0
+    //    	}
+    //   });
+    //   console.log("第一个视角")
+    //   t0 = performance.now();
+    // },20000);
+
+    // //112.931697,28.166295,2026,358.34,-87.72,0.00
+    // setTimeout(() => {
+    //   viewer.camera.flyTo({
+    //    	destination: Cesium.Cartesian3.fromDegrees( 112.941776,28.169818,2000), //经度、纬度、高度
+    //    	orientation: {
+    //       heading:Cesium.Math.toRadians(358.34),
+    //       pitch:Cesium.Math.toRadians(-87.72),
+    //       roll:0
+    //    	}
+    //   });
+    //   console.log("第二个视角");
+    //   t0 = performance.now();
+    // },40000);
+
+    // setTimeout(() => {
+    //   viewer.camera.flyTo({
+    //     destination:Cesium.Cartesian3.fromDegrees(112.933826,28.155482,4847),
+    //    	orientation: {
+    //       heading:Cesium.Math.toRadians(358.34),
+    //       pitch:Cesium.Math.toRadians(-87.72),
+    //       roll:0
+    //    	}
+    //   });
+    //   console.log("回到原始视角")
+    //   t0 = performance.now();
+    //   },60000);
+
+
+    // // // 112.941776,28.169818,1119,358.34,-87.72,0.00
+    // // setTimeout(() => {
+    // //   viewer.camera.flyTo({
+    // //    	destination: Cesium.Cartesian3.fromDegrees( 112.941776,28.169818,1119), //经度、纬度、高度
+    // //    	orientation: {
+    // //       heading:Cesium.Math.toRadians(358.34),
+    // //       pitch:Cesium.Math.toRadians(-87.72),
+    // //       roll:0
+    // //    	}
+    // //   });
+    // //   console.log("第三个视角")
+    // //   t0 = performance.now();
+    // //   },22000);
+
+    // setTimeout(() => {
+    //   viewer.camera.flyTo({
+    //    	destination: Cesium.Cartesian3.fromDegrees( 112.941776,28.169818,2000), //经度、纬度、高度
+    //    	orientation: {
+    //       heading:Cesium.Math.toRadians(358.34),
+    //       pitch:Cesium.Math.toRadians(-87.72),
+    //       roll:0
+    //    	}
+    //   });
+    //   console.log("回到第二个视角");
+    //   t0 = performance.now();
+    // },80000);
+
+    // setTimeout(()=>{
+    //   viewer.camera.flyTo({
+    //    	destination: Cesium.Cartesian3.fromDegrees( 112.935288,28.153232,1740), //经度、纬度、高度
+    //    	orientation: {
+    //       heading:Cesium.Math.toRadians(358.34),
+    //       pitch:Cesium.Math.toRadians(-87.72),
+    //       roll:0
+    //    	}
+    //   });
+    //   console.log("回到第一个视角")
+    //   t0 = performance.now();
+    // },100000);
+
+
+
+    //单击左键，显示点击点的地理位置和当前相机参数
+    var handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+    handler.setInputAction(function(lclickment) {
+        var scene = viewer.scene;
+        var ellipsoid = scene.globe.ellipsoid;
+        var cartesian = viewer.camera.pickEllipsoid(lclickment.position, ellipsoid);
+        //   var cartesian = viewer.scene.pickPosition(lclickment.position);
+        //   positionPick = cartesian;
+        //   var pinBuilder = new Cesium.PinBuilder();
+        if (cartesian) {
+            //世界坐标转经纬度坐标
+            var cartographic = ellipsoid.cartesianToCartographic(cartesian);
+            //点击的点的地理位置
+            var longitude = Cesium.Math.toDegrees(cartographic.longitude).toFixed(7);
+            var latitude = Cesium.Math.toDegrees(cartographic.latitude).toFixed(7);
+            //地理高度
+            //  var height = (cartographic.height+1).toFixed(2);
+
+            //相机的地理位置
+            var position = viewer.scene.camera.positionCartographic //with longitude and latitude expressed in radians and height in meters.
+            //以下方式也可以获取相机位置只是返回的坐标系不一样
+            // var position = viewer.scene.camera.position //cartesia n3 空间直角坐标系
+            // var ellipsoid = scene.globe.ellipsoid;
+            // var position =ellipsoid.cartesianToCartographic(viewer.scene.camera.position)
+            // 弧度转经纬度
+            var cameralon = Cesium.Math.toDegrees(position.longitude).toFixed(6)
+            var cameralat =  Cesium.Math.toDegrees(position.latitude).toFixed(6)
+            //相机高度
+            var height=position.height.toFixed(0);
+            //方向   围绕Z轴旋转
+            var heading = Cesium.Math.toDegrees(viewer.camera.heading).toFixed(2);
+            //倾斜角度   围绕Y轴旋转
+            var pitch = Cesium.Math.toDegrees(viewer.camera.pitch).toFixed(2);
+            //围绕X轴旋转
+            var roll = Cesium.Math.toDegrees(viewer.camera.roll).toFixed(2);
+            console.log("点击的地理位置："+"经度：" + longitude +" "+ "纬度："+latitude);
+            console.log("相机位置："+cameralon+","+cameralat+","+height+','+heading+','+pitch+','+roll);
+        }
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+    //获取相机信息函数
+    function getcameraPosInfo(){
+        // 获取 相机姿态信息
+        var head = viewer.scene.camera.heading
+        var pitch = viewer.scene.camera.pitch
+        var roll  = viewer.scene.camera.roll
+        var info ={'head': head ,'pitch': pitch ,'roll': roll};
+        // 获取位置 wgs84的地心坐标系，x,y坐标值以弧度来表示
+        var position = viewer.scene.camera.positionCartographic //with longitude and latitude expressed in radians and height in meters.
+        //以下方式也可以获取相机位置只是返回的坐标系不一样
+        // var position = viewer.scene.camera.position //cartesian3 空间直角坐标系
+        // var ellipsoid = scene.globe.ellipsoid;
+        // var position =ellipsoid.cartesianToCartographic(viewer.scene.camera.position)//
+        // 弧度转经纬度
+        var longitude = Cesium.Math.toDegrees(position.longitude).toFixed(6)
+        var latitude =  Cesium.Math.toDegrees(position.latitude).toFixed(6)
+        var height = position.height
+        return {lng:longitude,lat:latitude,h:height,mat:info}
+    }
+
+</script>
+
+</html>
