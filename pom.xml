@@ -8,7 +8,7 @@
         <version>3.3.4</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
-    <groupId>com.study.langchain4j</groupId>
+    <groupId>com.example</groupId>
     <artifactId>project-demo</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>project-demo</name>
@@ -61,5 +61,4 @@
             </plugin>
         </plugins>
     </build>
-
 </project>

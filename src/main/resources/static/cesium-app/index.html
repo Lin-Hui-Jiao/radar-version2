@@ -114,26 +114,99 @@
         .info-display .current-info {
             color: #4a4;
         }
+
+        /* 论文模式控制面板 */
+        #paperModePanel {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(42, 42, 42, 0.9);
+            border-radius: 8px;
+            padding: 15px;
+            min-width: 280px;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+        }
+
+        #paperModePanel h3 {
+            margin: 0 0 15px 0;
+            font-size: 16px;
+            color: #f80;
+            border-bottom: 1px solid #555;
+            padding-bottom: 8px;
+        }
+
+        .paper-mode-active {
+            background: #f80 !important;
+        }
+
+        /* 白色遮罩层样式 */
+        .white-mask {
+            position: absolute;
+            background-color: white;
+            pointer-events: none; /* 允许鼠标事件穿透，不影响地图交互 */
+            z-index: 1; /* 设置为1，低于雷达能量图层，确保能量图可见 */
+            display: none; /* 默认隐藏 */
+        }
+
+        /* Cesium容器需要相对定位 */
+        #cesiumContainer {
+            position: relative;
+        }
     </style>
 </head>
 
 <body>
-<div id="cesiumContainer"></div>
+<div id="cesiumContainer">
+    <!-- Cesium画布会在这里生成 -->
+
+    <!-- 白色遮罩层：上、下、左、右四个div -->
+    <div id="mask-top" class="white-mask"></div>
+    <div id="mask-bottom" class="white-mask"></div>
+    <div id="mask-left" class="white-mask"></div>
+    <div id="mask-right" class="white-mask"></div>
+</div>
 
 <!-- 海拔高度控制面板 -->
 <div id="altitudeControlPanel">
     <h3>🏔️ 海拔高度数据显示</h3>
 
     <div class="control-group">
-        <label for="altitudeSelect">选择海拔高度：</label>
-        <select id="altitudeSelect">
-            <option value="">请选择...</option>
-        </select>
+        <label>选择海拔高度（可多选）：</label>
+        <div id="altitudeCheckboxes" style="max-height: 200px; overflow-y: auto; padding: 5px; background: #2a2a2a; border-radius: 4px;">
+            <!-- 复选框将在这里动态生成 -->
+        </div>
     </div>
 
     <div class="control-group">
-        <label for="alphaSlider">透明度: <span id="alphaValue">0.8</span></label>
-        <input type="range" id="alphaSlider" min="0.2" max="1.0" step="0.05" value="0.8">
+        <button id="quickSelectBtn" style="width: 100%; padding: 6px; background: #369; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;">
+            📌 快速选择: 15m + 30m + 45m
+        </button>
+    </div>
+
+    <div class="control-group">
+        <label for="alphaSlider">图层透明度: <span id="alphaValue">0.6</span></label>
+        <input type="range" id="alphaSlider" min="0.1" max="1.0" step="0.05" value="0.6">
+    </div>
+
+    <div class="control-group">
+        <label>
+            <input type="checkbox" id="showOutlineToggle"> 显示图层轮廓线
+        </label>
+        <div style="font-size: 11px; color: #999; margin-top: 3px;">
+            轮廓线有助于区分不同图层
+        </div>
+    </div>
+
+    <div class="control-group">
+        <label>
+            <input type="checkbox" id="buildingOutlineToggle"> 显示建筑轮廓 (勾线)
+        </label>
+        <div style="font-size: 11px; color: #999; margin-top: 3px;">
+            增强建筑物边缘可见性
+        </div>
     </div>
 
     <div class="control-group">
@@ -148,6 +221,7 @@
             <option value="1920x1080">1920x1080 (标准HD)</option>
             <option value="2560x1440">2560x1440 (2K)</option>
             <option value="3840x2160">3840x2160 (4K)</option>
+            <option value="7680x4320">7680x4320 (8K, 适合600 DPI)</option>
             <option value="current">当前窗口大小</option>
         </select>
     </div>
@@ -164,6 +238,68 @@
     <div class="info-display">
         <div>原有功能：地表数据显示</div>
         <div class="current-info" id="currentInfo">当前：未选择</div>
+    </div>
+</div>
+
+<!-- 论文模式控制面板 -->
+<div id="paperModePanel">
+    <h3>📄 论文展示模式</h3>
+
+    <div class="control-group">
+        <label>
+            <input type="checkbox" id="paperModeToggle"> 启用论文模式（智能边界）
+        </label>
+        <div style="font-size: 11px; color: #999; margin-top: 3px;">
+            自动检测建筑物超出边界
+        </div>
+    </div>
+
+    <div class="control-group">
+        <label for="boundaryBuffer">边界缓冲区: <span id="bufferValue">50</span>px</label>
+        <input type="range" id="boundaryBuffer" min="0" max="100" step="10" value="50">
+        <div style="font-size: 11px; color: #999; margin-top: 3px;">
+            防止建筑边缘被切得太紧
+        </div>
+    </div>
+
+    <div class="control-group">
+        <label for="viewPreset">预设视角：</label>
+        <select id="viewPreset">
+            <option value="">选择视角...</option>
+            <option value="overview">俯视全景</option>
+            <option value="angle45">45度斜视</option>
+            <option value="side">侧面视角</option>
+            <option value="detail">细节特写</option>
+        </select>
+    </div>
+
+    <div class="control-group">
+        <label for="screenshotResolution">截图分辨率（用于论文）：</label>
+        <select id="screenshotResolutionPaper">
+            <option value="3600x2400@600">3600x2400 (6×4英寸 @ 600 DPI)</option>
+            <option value="4200x2800@600">4200x2800 (7×4.67英寸 @ 600 DPI)</option>
+            <option value="5400x3600@600" selected>5400x3600 (9×6英寸 @ 600 DPI, 推荐)</option>
+            <option value="7200x4800@600">7200x4800 (12×8英寸 @ 600 DPI)</option>
+            <option value="3840x2160@300">3840x2160 (4K @ 300 DPI)</option>
+            <option value="7680x4320@300">7680x4320 (8K @ 300 DPI)</option>
+        </select>
+        <div style="font-size: 11px; color: #999; margin-top: 3px;">
+            所有图像将以指定DPI导出
+        </div>
+    </div>
+
+    <div class="control-buttons">
+        <button id="screenshotPaperBtn" style="background: #f80;">📸 导出论文用图</button>
+    </div>
+
+    <div class="info-display" style="font-size: 11px;">
+        <div>论文模式效果：</div>
+        <div>✓ 智能检测建筑物边界</div>
+        <div>✓ 自动扩展超出部分</div>
+        <div>✓ 保持原始渲染质量</div>
+        <div style="color: #4a4; margin-top: 5px;">
+            💡 无锐度损失，无噪点
+        </div>
     </div>
 </div>
 </body>
@@ -244,20 +380,11 @@
         name: '雷达位置',
         position: Cesium.Cartesian3.fromDegrees(114.1670, 22.2806, 164.55),
         point: {
-            pixelSize: 15,  // 点的大小
-            color: Cesium.Color.RED,  // 点的颜色
-            outlineColor: Cesium.Color.WHITE,  // 边框颜色
-            outlineWidth: 2  // 边框宽度
-        },
-        label: {
-            text: 'Radar Position(114.1670°, 22.2806°, 164.55m)',  // 标签文本
-            font: '14pt sans-serif',  // 字体
-            style: Cesium.LabelStyle.FILL_AND_OUTLINE,  // 样式
-            outlineWidth: 2,
-            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,  // 垂直对齐
-            pixelOffset: new Cesium.Cartesian2(0, -20),  // 偏移量
-            fillColor: Cesium.Color.RED,  // 文字颜色
-            outlineColor: Cesium.Color.BLACK  // 文字边框颜色
+            pixelSize: 20,  // 调整为20px
+            color: Cesium.Color.RED,
+            outlineColor: Cesium.Color.WHITE,
+            outlineWidth: 2, // 边框恢复为2
+            disableDepthTestDistance: Number.POSITIVE_INFINITY // 确保不被建筑物遮挡
         }
     });
 
@@ -326,59 +453,190 @@
 
     // 初始化控制面板
     function initializeControlPanel() {
-        const altitudeSelect = document.getElementById('altitudeSelect');
+        const altitudeCheckboxesContainer = document.getElementById('altitudeCheckboxes');
         const alphaSlider = document.getElementById('alphaSlider');
         const alphaValue = document.getElementById('alphaValue');
+        const showOutlineToggle = document.getElementById('showOutlineToggle');
         const visibilityToggle = document.getElementById('visibilityToggle');
         const clearBtn = document.getElementById('clearBtn');
         const resetBtn = document.getElementById('resetBtn');
+        const quickSelectBtn = document.getElementById('quickSelectBtn');
         const currentInfo = document.getElementById('currentInfo');
 
-        // 填充海拔高度选项
+        /**
+         * 刷新所有激活图层的透明度
+         */
+        function refreshAllLayersAlpha() {
+            const activeLayers = altitudeImageManager.getActiveLayers();
+            
+            // 获取所有被勾选的复选框
+            const checkedBoxes = Array.from(altitudeCheckboxesContainer.querySelectorAll('input[type="checkbox"]:checked'));
+            const checkedIds = checkedBoxes.map(cb => cb.value);
+            
+            if (checkedIds.length === 0) return;
+
+            const baseAlpha = parseFloat(alphaSlider.value);
+            const showOutline = showOutlineToggle.checked;
+
+            // 遍历所有被选中的ID
+            checkedIds.forEach(id => {
+                const config = configs.find(c => c.id === id);
+                if (config) {
+                    // 直接调用addLayer，内部会自动处理“更新”或“新建”逻辑
+                    altitudeImageManager.addLayer(id, baseAlpha, showOutline);
+                }
+            });
+
+            updateCurrentInfo();
+        }
+
+        // 填充海拔高度复选框
         const configs = altitudeImageManager.getAltitudeConfigs();
         configs.forEach(config => {
-            const option = document.createElement('option');
-            option.value = config.id; // 使用ID作为值
-            option.textContent = `${config.altitude}米 - ${config.name}`;
-            altitudeSelect.appendChild(option);
+            const checkboxWrapper = document.createElement('div');
+            checkboxWrapper.style.padding = '4px 0';
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.id = `altitude_${config.id}`;
+            checkbox.value = config.id;
+            checkbox.style.marginRight = '8px';
+
+            const label = document.createElement('label');
+            label.htmlFor = `altitude_${config.id}`;
+            label.textContent = `${config.altitude}米 - ${config.name}`;
+            label.style.cursor = 'pointer';
+            label.style.fontSize = '13px';
+
+            // 复选框变化事件
+            checkbox.addEventListener('change', function() {
+                if (this.checked) {
+                    const baseAlpha = parseFloat(alphaSlider.value);
+                    const showOutline = showOutlineToggle.checked;
+                    altitudeImageManager.addLayer(config.id, baseAlpha, showOutline);
+
+                    // 隐藏原有地表数据
+                    if (originalGroundPrimitive) {
+                        originalGroundPrimitive.show = false;
+                    }
+                } else {
+                    // 移除图层
+                    altitudeImageManager.removeLayer(config.id);
+
+                    // 如果还有其他图层，重新计算透明度
+                    // 这里不需要了，因为我们不再做渐变计算，移除一个图层不影响其他图层
+                    
+                    // 如果没有活动图层了，显示原有地表数据
+                    if (altitudeImageManager.getActiveLayers().length === 0 && originalGroundPrimitive) {
+                        originalGroundPrimitive.show = true;
+                    }
+                }
+
+                updateCurrentInfo();
+            });
+
+            checkboxWrapper.appendChild(checkbox);
+            checkboxWrapper.appendChild(label);
+            altitudeCheckboxesContainer.appendChild(checkboxWrapper);
         });
 
-        // 海拔高度选择事件
-        altitudeSelect.addEventListener('change', function() {
-            const selectedId = this.value;
-            if (selectedId) {
-                // 隐藏原有地表数据
-                if (originalGroundPrimitive) {
-                    originalGroundPrimitive.show = false;
-                }
+        // 快速选择按钮事件（15m + 30m + 45m）
+        quickSelectBtn.addEventListener('click', function() {
+            // 先清除所有选择
+            const allCheckboxes = altitudeCheckboxesContainer.querySelectorAll('input[type="checkbox"]');
+            allCheckboxes.forEach(cb => {
+                cb.checked = false;
+            });
+            altitudeImageManager.removeAllLayers();
 
-                // 显示选择的海拔高度图片（通过ID）
-                const alpha = parseFloat(alphaSlider.value);
-                altitudeImageManager.showImageById(selectedId, alpha);
+            // 选择15m, 30m, 45m
+            const targetIds = ['altitude_15m_power_density', 'altitude_30m_power_density', 'altitude_45m_power_density'];
+            const baseAlpha = parseFloat(alphaSlider.value);
+            const showOutline = showOutlineToggle.checked;
 
-                // 更新显示信息
-                const config = altitudeImageManager.getCurrentConfig();
-                if (config) {
-                    currentInfo.textContent = `当前：${config.name} (${config.altitude}米)`;
+            // 为每个图层计算透明度并添加
+            targetIds.forEach(id => {
+                const checkbox = document.getElementById(`altitude_${id}`);
+                const config = configs.find(c => c.id === id);
+
+                if (checkbox && config) {
+                    checkbox.checked = true;
+                    altitudeImageManager.addLayer(id, baseAlpha, showOutline);
                 }
+            });
+
+            // 隐藏原有地表数据
+            if (originalGroundPrimitive) {
+                originalGroundPrimitive.show = false;
+            }
+
+            updateCurrentInfo();
+        });
+
+        // 更新当前信息显示
+        function updateCurrentInfo() {
+            const activeLayers = altitudeImageManager.getActiveLayers();
+            if (activeLayers.length === 0) {
+                currentInfo.textContent = '当前：原有地表数据 (164米功率密度)';
             } else {
-                // 恢复原有地表数据显示
-                altitudeImageManager.removeCurrent();
-                if (originalGroundPrimitive) {
-                    originalGroundPrimitive.show = true;
-                }
-                currentInfo.textContent = '当前：原有地表数据';
+                const layerNames = activeLayers.map(id => {
+                    const config = configs.find(c => c.id === id);
+                    return config ? `${config.altitude}m` : id;
+                });
+                currentInfo.textContent = `当前：${layerNames.join(' + ')} (共${activeLayers.length}层)`;
             }
+        }
+
+        // 轮廓线切换事件
+        showOutlineToggle.addEventListener('change', function() {
+            const showOutline = this.checked;
+            console.log(`轮廓线显示: ${showOutline}`);
+
+            // 刷新所有图层以应用轮廓线设置
+            refreshAllLayersAlpha();
         });
 
-        // 透明度滑块事件
-        alphaSlider.addEventListener('input', function() {
-            const alpha = parseFloat(this.value);
-            alphaValue.textContent = alpha.toFixed(1);
-            if (altitudeImageManager && altitudeImageManager.getCurrentAltitude() !== null) {
-                altitudeImageManager.updateAlpha(alpha);
-            }
-        });
+        // 建筑轮廓勾线功能
+        if (Cesium.PostProcessStageLibrary.createSilhouetteStage) {
+            var silhouette = Cesium.PostProcessStageLibrary.createSilhouetteStage(viewer.scene.primitives);
+            silhouette.uniforms.color = Cesium.Color.BLACK; // 黑色轮廓
+            silhouette.uniforms.length = 0.01; // 轮廓宽度
+            silhouette.enabled = false;
+            viewer.scene.postProcessStages.add(silhouette);
+
+            document.getElementById('buildingOutlineToggle').addEventListener('change', function() {
+                const enable = this.checked;
+                silhouette.enabled = enable;
+                
+                if (enable) {
+                    // 收集所有3D Tileset并应用轮廓
+                    var targets = [];
+                    var len = viewer.scene.primitives.length;
+                    for (var i = 0; i < len; ++i) {
+                        var p = viewer.scene.primitives.get(i);
+                        // 只给3D Tileset (建筑物) 加轮廓，不给热力图加
+                        if (p instanceof Cesium.Cesium3DTileset) {
+                            targets.push(p);
+                        }
+                    }
+                    silhouette.selected = targets;
+                }
+            });
+        }
+
+        // 透明度滑块事件（影响所有活动图层）
+        if (alphaSlider) {
+            alphaSlider.addEventListener('input', function() {
+                const alpha = parseFloat(this.value);
+                if (alphaValue) {
+                    alphaValue.textContent = alpha.toFixed(2);
+                }
+                console.log(`UI滑块变动: ${alpha}`);
+                refreshAllLayersAlpha();
+            });
+        } else {
+            console.error("未找到 alphaSlider 元素！");
+        }
 
         // 显示/隐藏切换事件
         visibilityToggle.addEventListener('change', function() {
@@ -390,11 +648,21 @@
 
         // 清除显示按钮事件
         clearBtn.addEventListener('click', function() {
+            // 清除所有图层
+            altitudeImageManager.removeAllLayers();
             altitudeImageManager.removeCurrent();
+
+            // 取消所有复选框
+            const allCheckboxes = altitudeCheckboxesContainer.querySelectorAll('input[type="checkbox"]');
+            allCheckboxes.forEach(cb => {
+                cb.checked = false;
+            });
+
+            // 隐藏原有地表数据
             if (originalGroundPrimitive) {
                 originalGroundPrimitive.show = false;
             }
-            altitudeSelect.value = '';
+
             currentInfo.textContent = '当前：已清除';
         });
 
@@ -632,6 +900,919 @@
         var height = position.height
         return {lng:longitude,lat:latitude,h:height,mat:info}
     }
+
+    //------------------------------------------------论文模式功能--------------------------------------------------------------------
+
+    // 论文模式状态管理
+    var paperModeState = {
+        enabled: false,
+        maskEnabled: false, // 遮罩层是否启用
+        cameraUpdateListener: null, // 相机更新监听器
+        geographicRectangle: null, // 地理矩形区域
+        boundaryBuffer: 50, // 边界缓冲区（像素），默认50像素
+        centerRectConfig: {
+            widthPercent: 70,  // 中心区域宽度占比（可调整）
+            heightPercent: 70  // 中心区域高度占比（可调整）
+        },
+        originalSettings: {
+            skyBox: true,
+            skyAtmosphere: true,
+            backgroundColor: null,
+            imageryLayers: [],
+            groundPrimitiveShow: true,
+            globeShow: true,
+            imageryLayersCount: 0
+        }
+    };
+
+    /**
+     * 检测3D Tileset的包围球，并计算其屏幕投影
+     * @returns {Object} 包含包围球屏幕投影信息
+     */
+    function getTilesetScreenBounds() {
+        try {
+            // 获取所有加载的3D Tilesets
+            const primitives = viewer.scene.primitives;
+            let allBounds = [];
+
+            for (let i = 0; i < primitives.length; i++) {
+                const primitive = primitives.get(i);
+
+                if (primitive instanceof Cesium.Cesium3DTileset && primitive.boundingSphere) {
+                    const boundingSphere = primitive.boundingSphere;
+                    const center = boundingSphere.center;
+                    const radius = boundingSphere.radius;
+
+                    // 将包围球中心转换为屏幕坐标
+                    const centerScreen = Cesium.SceneTransforms.wgs84ToWindowCoordinates(viewer.scene, center);
+
+                    if (centerScreen && Cesium.defined(centerScreen)) {
+                        // 估算包围球在屏幕上的半径（近似）
+                        // 通过计算中心点与半径边缘点的屏幕距离
+                        const edgePoint = Cesium.Cartesian3.add(
+                            center,
+                            new Cesium.Cartesian3(radius, 0, 0),
+                            new Cesium.Cartesian3()
+                        );
+                        const edgeScreen = Cesium.SceneTransforms.wgs84ToWindowCoordinates(viewer.scene, edgePoint);
+
+                        if (edgeScreen && Cesium.defined(edgeScreen)) {
+                            const screenRadius = Cesium.Cartesian2.distance(centerScreen, edgeScreen);
+
+                            allBounds.push({
+                                centerX: centerScreen.x,
+                                centerY: centerScreen.y,
+                                radius: screenRadius,
+                                minX: centerScreen.x - screenRadius,
+                                maxX: centerScreen.x + screenRadius,
+                                minY: centerScreen.y - screenRadius,
+                                maxY: centerScreen.y + screenRadius
+                            });
+                        }
+                    }
+                }
+            }
+
+            if (allBounds.length > 0) {
+                // 计算所有tileset的总包围盒
+                const minX = Math.min(...allBounds.map(b => b.minX));
+                const maxX = Math.max(...allBounds.map(b => b.maxX));
+                const minY = Math.min(...allBounds.map(b => b.minY));
+                const maxY = Math.max(...allBounds.map(b => b.maxY));
+
+                return {
+                    left: minX,
+                    right: maxX,
+                    top: minY,
+                    bottom: maxY,
+                    width: maxX - minX,
+                    height: maxY - minY
+                };
+            }
+
+            return null;
+        } catch (error) {
+            console.error('获取Tileset包围球失败:', error);
+            return null;
+        }
+    }
+
+    /**
+     * 将地理矩形的四个角点转换为屏幕坐标
+     * @param {Cesium.Rectangle} rectangle - 地理矩形
+     * @returns {Object} 包含四个角点屏幕坐标的对象，如果不可见则返回null
+     */
+    function rectangleToScreenCoordinates(rectangle) {
+        if (!rectangle) return null;
+
+        try {
+            // 矩形的四个角点（地理坐标）
+            const corners = [
+                Cesium.Cartesian3.fromRadians(rectangle.west, rectangle.south, 0), // 左下
+                Cesium.Cartesian3.fromRadians(rectangle.east, rectangle.south, 0), // 右下
+                Cesium.Cartesian3.fromRadians(rectangle.east, rectangle.north, 0), // 右上
+                Cesium.Cartesian3.fromRadians(rectangle.west, rectangle.north, 0)  // 左上
+            ];
+
+            // 转换为屏幕坐标
+            const screenCorners = corners.map(cartesian => {
+                const screenPos = Cesium.SceneTransforms.wgs84ToWindowCoordinates(viewer.scene, cartesian);
+                return screenPos;
+            });
+
+            // 检查是否所有角点都可见
+            if (screenCorners.some(pos => !pos || !Cesium.defined(pos))) {
+                console.warn('部分矩形角点不在屏幕内');
+                return null;
+            }
+
+            // 计算包围盒
+            const minX = Math.min(...screenCorners.map(p => p.x));
+            const maxX = Math.max(...screenCorners.map(p => p.x));
+            const minY = Math.min(...screenCorners.map(p => p.y));
+            const maxY = Math.max(...screenCorners.map(p => p.y));
+
+            return {
+                left: Math.floor(minX),
+                top: Math.floor(minY),
+                width: Math.ceil(maxX - minX),
+                height: Math.ceil(maxY - minY),
+                corners: screenCorners
+            };
+        } catch (error) {
+            console.error('矩形坐标转换失败:', error);
+            return null;
+        }
+    }
+
+    /**
+     * 计算中心矩形区域（基于地理矩形的屏幕投影 + 智能边界扩展）
+     * @returns {Object} 包含left, top, width, height的对象
+     */
+    function calculateCenterRect() {
+        // 如果设置了地理矩形，使用地理矩形的屏幕投影
+        if (paperModeState.geographicRectangle) {
+            const screenRect = rectangleToScreenCoordinates(paperModeState.geographicRectangle);
+
+            if (screenRect) {
+                // 获取3D建筑物的屏幕包围盒
+                const tilesetBounds = getTilesetScreenBounds();
+
+                if (tilesetBounds) {
+                    // 智能边界扩展：计算建筑物超出矩形区域的部分
+                    let expandLeft = 0, expandRight = 0, expandTop = 0, expandBottom = 0;
+
+                    // 检查左边界：建筑物是否超出矩形左侧
+                    if (tilesetBounds.left < screenRect.left) {
+                        expandLeft = Math.max(0, screenRect.left - tilesetBounds.left);
+                        console.log(`左侧有建筑物超出 ${expandLeft.toFixed(0)} 像素`);
+                    }
+
+                    // 检查右边界：建筑物是否超出矩形右侧
+                    const screenRectRight = screenRect.left + screenRect.width;
+                    if (tilesetBounds.right > screenRectRight) {
+                        expandRight = Math.max(0, tilesetBounds.right - screenRectRight);
+                        console.log(`右侧有建筑物超出 ${expandRight.toFixed(0)} 像素`);
+                    }
+
+                    // 检查上边界：建筑物是否超出矩形上方
+                    if (tilesetBounds.top < screenRect.top) {
+                        expandTop = Math.max(0, screenRect.top - tilesetBounds.top);
+                        console.log(`上方有建筑物超出 ${expandTop.toFixed(0)} 像素`);
+                    }
+
+                    // 检查下边界：建筑物是否超出矩形下方
+                    const screenRectBottom = screenRect.top + screenRect.height;
+                    if (tilesetBounds.bottom > screenRectBottom) {
+                        expandBottom = Math.max(0, tilesetBounds.bottom - screenRectBottom);
+                        console.log(`下方有建筑物超出 ${expandBottom.toFixed(0)} 像素`);
+                    }
+
+                    // 添加额外的缓冲区（防止建筑物边缘被切得太紧）
+                    const buffer = paperModeState.boundaryBuffer;
+                    expandLeft += (expandLeft > 0) ? buffer : 0;
+                    expandRight += (expandRight > 0) ? buffer : 0;
+                    expandTop += (expandTop > 0) ? buffer : 0;
+                    expandBottom += (expandBottom > 0) ? buffer : 0;
+
+                    // 应用扩展到矩形区域
+                    const expandedRect = {
+                        left: Math.floor(screenRect.left - expandLeft),
+                        top: Math.floor(screenRect.top - expandTop),
+                        width: Math.ceil(screenRect.width + expandLeft + expandRight),
+                        height: Math.ceil(screenRect.height + expandTop + expandBottom)
+                    };
+
+                    console.log(`智能边界扩展: 左${expandLeft.toFixed(0)}px, 右${expandRight.toFixed(0)}px, 上${expandTop.toFixed(0)}px, 下${expandBottom.toFixed(0)}px`);
+                    console.log(`最终矩形: ${expandedRect.width}x${expandedRect.height} at (${expandedRect.left},${expandedRect.top})`);
+
+                    return expandedRect;
+                } else {
+                    // 如果无法获取建筑物边界，使用原始矩形
+                    console.warn('无法获取建筑物边界，使用原始矩形');
+                    return screenRect;
+                }
+            } else {
+                console.warn('地理矩形不可见，使用默认中心区域');
+            }
+        }
+
+        // 如果地理矩形不可见或未设置，使用默认的百分比计算
+        const container = document.getElementById('cesiumContainer');
+        const containerWidth = container.clientWidth;
+        const containerHeight = container.clientHeight;
+
+        const desiredWidth = Math.floor(containerWidth * paperModeState.centerRectConfig.widthPercent / 100);
+        const desiredHeight = Math.floor(containerHeight * paperModeState.centerRectConfig.heightPercent / 100);
+
+        const left = Math.max(0, Math.floor((containerWidth - desiredWidth) / 2));
+        const top = Math.max(0, Math.floor((containerHeight - desiredHeight) / 2));
+        const width = Math.min(containerWidth, desiredWidth);
+        const height = Math.min(containerHeight, desiredHeight);
+
+        console.log(`默认中心区域: 容器${containerWidth}x${containerHeight}, 中心${width}x${height} at (${left},${top})`);
+
+        return { left: left, top: top, width: width, height: height };
+    }
+
+    /**
+     * 更新白色遮罩层的位置和大小
+     * @param {Object} centerRect - 中心矩形区域 {left, top, width, height}
+     */
+    function updateWhiteMask(centerRect) {
+        const container = document.getElementById('cesiumContainer');
+        const containerWidth = container.clientWidth;
+        const containerHeight = container.clientHeight;
+
+        const rectLeft = centerRect.left;
+        const rectTop = centerRect.top;
+        const rectWidth = centerRect.width;
+        const rectHeight = centerRect.height;
+        const rectRight = rectLeft + rectWidth;
+        const rectBottom = rectTop + rectHeight;
+
+        const maskTop = document.getElementById('mask-top');
+        const maskBottom = document.getElementById('mask-bottom');
+        const maskLeft = document.getElementById('mask-left');
+        const maskRight = document.getElementById('mask-right');
+
+        // 设置上方遮罩
+        maskTop.style.top = '0px';
+        maskTop.style.left = '0px';
+        maskTop.style.width = containerWidth + 'px';
+        maskTop.style.height = rectTop + 'px';
+
+        // 设置下方遮罩
+        maskBottom.style.top = rectBottom + 'px';
+        maskBottom.style.left = '0px';
+        maskBottom.style.width = containerWidth + 'px';
+        maskBottom.style.height = (containerHeight - rectBottom) + 'px';
+
+        // 设置左侧遮罩
+        maskLeft.style.top = rectTop + 'px';
+        maskLeft.style.left = '0px';
+        maskLeft.style.width = rectLeft + 'px';
+        maskLeft.style.height = rectHeight + 'px';
+
+        // 设置右侧遮罩
+        maskRight.style.top = rectTop + 'px';
+        maskRight.style.left = rectRight + 'px';
+        maskRight.style.width = (containerWidth - rectRight) + 'px';
+        maskRight.style.height = rectHeight + 'px';
+
+        console.log('白色遮罩已更新');
+    }
+
+    /**
+     * 更新遮罩位置（用于相机移动时调用）
+     */
+    function updateMaskPosition() {
+        if (paperModeState.maskEnabled) {
+            const centerRect = calculateCenterRect();
+            updateWhiteMask(centerRect);
+        }
+    }
+
+    /**
+     * 显示白色遮罩层（基于指定的地理矩形区域）
+     */
+    function showWhiteMask() {
+        // 设置地理矩形区域（雷达覆盖范围）
+        paperModeState.geographicRectangle = rectangle; // 使用全局定义的rectangle
+
+        // 计算并更新遮罩
+        const centerRect = calculateCenterRect();
+        updateWhiteMask(centerRect);
+
+        const masks = [
+            document.getElementById('mask-top'),
+            document.getElementById('mask-bottom'),
+            document.getElementById('mask-left'),
+            document.getElementById('mask-right')
+        ];
+
+        masks.forEach(mask => {
+            if (mask) mask.style.display = 'block';
+        });
+
+        // 添加相机移动监听器，实时更新遮罩位置
+        if (!paperModeState.cameraUpdateListener) {
+            paperModeState.cameraUpdateListener = viewer.camera.changed.addEventListener(function() {
+                updateMaskPosition();
+            });
+            console.log('✅ 相机移动监听器已添加');
+        }
+
+        paperModeState.maskEnabled = true;
+        console.log('✅ 白色遮罩已显示（基于地理矩形区域）');
+    }
+
+    /**
+     * 隐藏白色遮罩层
+     */
+    function hideWhiteMask() {
+        const masks = [
+            document.getElementById('mask-top'),
+            document.getElementById('mask-bottom'),
+            document.getElementById('mask-left'),
+            document.getElementById('mask-right')
+        ];
+
+        masks.forEach(mask => {
+            if (mask) mask.style.display = 'none';
+        });
+
+        // 移除相机监听器
+        if (paperModeState.cameraUpdateListener) {
+            paperModeState.cameraUpdateListener();
+            paperModeState.cameraUpdateListener = null;
+            console.log('✅ 相机移动监听器已移除');
+        }
+
+        paperModeState.maskEnabled = false;
+        paperModeState.geographicRectangle = null;
+        console.log('白色遮罩已隐藏');
+    }
+
+    // 监听窗口大小变化，自动调整遮罩
+    window.addEventListener('resize', function() {
+        if (paperModeState.maskEnabled) {
+            updateMaskPosition();
+        }
+    });
+
+    // 初始化论文模式控制面板
+    function initializePaperModePanel() {
+        const paperModeToggle = document.getElementById('paperModeToggle');
+        const viewPreset = document.getElementById('viewPreset');
+        const screenshotPaperBtn = document.getElementById('screenshotPaperBtn');
+        const screenshotResolutionPaper = document.getElementById('screenshotResolutionPaper');
+        const boundaryBuffer = document.getElementById('boundaryBuffer');
+        const bufferValue = document.getElementById('bufferValue');
+
+        // 论文模式切换事件
+        paperModeToggle.addEventListener('change', function() {
+            togglePaperMode(this.checked);
+        });
+
+        // 边界缓冲区调整事件
+        boundaryBuffer.addEventListener('input', function() {
+            const buffer = parseInt(this.value);
+            bufferValue.textContent = buffer;
+
+            // 更新配置
+            paperModeState.boundaryBuffer = buffer;
+
+            // 如果遮罩已启用，实时更新
+            if (paperModeState.maskEnabled) {
+                updateMaskPosition();
+                console.log(`边界缓冲区已调整为: ${buffer}px`);
+            }
+        });
+
+        // 预设视角切换事件
+        viewPreset.addEventListener('change', function() {
+            if (this.value) {
+                applyViewPreset(this.value);
+            }
+        });
+
+        // 论文模式截图按钮事件
+        screenshotPaperBtn.addEventListener('click', function() {
+            const resolution = screenshotResolutionPaper.value;
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+            const filename = `radar_3d_model_${timestamp}`;
+
+            captureHighResScreenshot(viewer, resolution, filename);
+        });
+
+        console.log('✅ 论文模式控制面板初始化完成（智能边界检测）');
+    }
+
+    // 切换论文模式
+    function togglePaperMode(enable) {
+        if (enable) {
+            console.log('启用论文模式...');
+
+            // 保存当前设置
+            paperModeState.originalSettings.skyBox = viewer.scene.skyBox.show;
+            paperModeState.originalSettings.skyAtmosphere = viewer.scene.skyAtmosphere.show;
+            paperModeState.originalSettings.backgroundColor = viewer.scene.backgroundColor.clone();
+            paperModeState.originalSettings.globeShow = viewer.scene.globe.show;
+            paperModeState.originalSettings.imageryLayersCount = viewer.scene.imageryLayers.length;
+
+            // 隐藏天空盒
+            viewer.scene.skyBox.show = false;
+
+            // 隐藏大气层
+            viewer.scene.skyAtmosphere.show = false;
+
+            // 隐藏太阳和月亮
+            viewer.scene.sun.show = false;
+            viewer.scene.moon.show = false;
+
+            // 移除所有影像图层（避免地球纹理显示）
+            viewer.scene.imageryLayers.removeAll();
+
+            // 隐藏地球（这样外部区域就是纯白色背景）
+            viewer.scene.globe.show = false;
+
+            // 设置场景背景为纯白色
+            viewer.scene.backgroundColor = Cesium.Color.WHITE;
+
+            // 确保深度测试正常工作
+            viewer.scene.globe.depthTestAgainstTerrain = false;
+
+            // === 关键：确保渲染质量设置不受影响 ===
+            // 保持FXAA抗锯齿开启（提高边缘质量）
+            if (viewer.scene.postProcessStages && viewer.scene.postProcessStages.fxaa) {
+                viewer.scene.postProcessStages.fxaa.enabled = true;
+            }
+
+            // 保持高分辨率缩放因子（确保清晰度）
+            if (viewer.resolutionScale !== undefined) {
+                viewer.resolutionScale = 1.0;
+            }
+
+            // 确保帧率不受限制
+            viewer.targetFrameRate = undefined; // 不限制帧率
+
+            // 确保高质量渲染
+            viewer.scene.requestRenderMode = false; // 持续渲染
+            viewer.scene.maximumRenderTimeChange = Infinity;
+
+            // !!!! 重要：保存当前图片显示状态，不做修改 !!!!
+            // 用户可能正在查看 originalGroundPrimitive 或 altitudeImageManager 的某个图片
+            // 我们只需要保存状态，不强制修改
+            if (originalGroundPrimitive) {
+                paperModeState.originalSettings.groundPrimitiveShow = originalGroundPrimitive.show;
+                // 不修改显示状态，保持用户当前选择
+            }
+
+            // 海拔高度图片管理器也保持当前状态不变
+            // 不调用 setVisible，避免影响用户当前查看的图片
+
+            // !!!! 显示白色遮罩层（核心功能）!!!!
+            // 遮罩层的z-index=1，低于雷达能量图层，所以不会遮挡
+            showWhiteMask();
+
+            paperModeState.enabled = true;
+            console.log('✅ 论文模式已启用（智能边界检测）：');
+            console.log('   - 自动检测建筑物超出矩形区域的部分');
+            console.log('   - 智能扩展边界，防止建筑物被切断');
+            console.log('   - 雷达能量图正常显示');
+            console.log(`   - 缓冲区大小: ${paperModeState.boundaryBuffer}px`);
+            console.log('   - 使用白色影像图层覆盖（保持渲染质量）');
+
+        } else {
+            console.log('退出论文模式...');
+
+            // 隐藏白色遮罩层
+            hideWhiteMask();
+
+            // 恢复原始设置
+            viewer.scene.skyBox.show = paperModeState.originalSettings.skyBox;
+            viewer.scene.skyAtmosphere.show = paperModeState.originalSettings.skyAtmosphere;
+            viewer.scene.backgroundColor = paperModeState.originalSettings.backgroundColor;
+
+            // 恢复地球显示
+            viewer.scene.globe.show = paperModeState.originalSettings.globeShow;
+
+            // 恢复影像图层（重新添加OSM图层）
+            if (viewer.scene.imageryLayers.length === 0 && typeof osmImageryProvider !== 'undefined') {
+                viewer.imageryLayers.addImageryProvider(osmImageryProvider);
+                console.log('已恢复影像图层');
+            }
+
+            // 恢复太阳和月亮
+            viewer.scene.sun.show = true;
+            viewer.scene.moon.show = true;
+
+            // 恢复雷达覆盖图层到原始状态
+            if (originalGroundPrimitive) {
+                originalGroundPrimitive.show = paperModeState.originalSettings.groundPrimitiveShow;
+            }
+
+            // 海拔高度图片管理器保持当前状态，不需要恢复
+            // 因为我们在进入论文模式时没有修改它的状态
+
+            paperModeState.enabled = false;
+            console.log('论文模式已退出');
+        }
+    }
+
+    // 应用预设视角
+    function applyViewPreset(preset) {
+        console.log(`应用预设视角: ${preset}`);
+
+        switch(preset) {
+            case 'overview':
+                // 俯视全景
+                viewer.camera.flyTo({
+                    destination: Cesium.Cartesian3.fromDegrees(114.1670, 22.2806, 800),
+                    orientation: {
+                        heading: Cesium.Math.toRadians(0),
+                        pitch: Cesium.Math.toRadians(-89), // 接近90度俯视
+                        roll: 0.0
+                    },
+                    duration: 1.5
+                });
+                break;
+
+            case 'angle45':
+                // 45度斜视
+                viewer.camera.flyTo({
+                    destination: Cesium.Cartesian3.fromDegrees(114.1670, 22.2806, 600),
+                    orientation: {
+                        heading: Cesium.Math.toRadians(45),
+                        pitch: Cesium.Math.toRadians(-45),
+                        roll: 0.0
+                    },
+                    duration: 1.5
+                });
+                break;
+
+            case 'side':
+                // 侧面视角
+                viewer.camera.flyTo({
+                    destination: Cesium.Cartesian3.fromDegrees(114.1650, 22.2806, 300),
+                    orientation: {
+                        heading: Cesium.Math.toRadians(90),
+                        pitch: Cesium.Math.toRadians(-15),
+                        roll: 0.0
+                    },
+                    duration: 1.5
+                });
+                break;
+
+            case 'detail':
+                // 细节特写
+                viewer.camera.flyTo({
+                    destination: Cesium.Cartesian3.fromDegrees(114.1665, 22.2806, 250),
+                    orientation: {
+                        heading: Cesium.Math.toRadians(30),
+                        pitch: Cesium.Math.toRadians(-30),
+                        roll: 0.0
+                    },
+                    duration: 1.5
+                });
+                break;
+        }
+    }
+
+    /**
+     * 修改PNG Blob的DPI元数据
+     * @param {Blob} blob - 原始PNG Blob
+     * @param {number} dpi - 目标DPI值
+     * @returns {Promise<Blob>} 修改后的PNG Blob
+     */
+    async function setPNGDPI(blob, dpi) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                try {
+                    const arrayBuffer = e.target.result;
+                    const uint8Array = new Uint8Array(arrayBuffer);
+
+                    // PNG文件格式：前8字节是PNG签名
+                    // 然后是多个chunk，每个chunk格式：
+                    // - 4字节长度
+                    // - 4字节类型（如IHDR, pHYs, IDAT等）
+                    // - N字节数据
+                    // - 4字节CRC校验
+
+                    // 检查PNG签名
+                    const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+                    for (let i = 0; i < 8; i++) {
+                        if (uint8Array[i] !== pngSignature[i]) {
+                            reject(new Error('不是有效的PNG文件'));
+                            return;
+                        }
+                    }
+
+                    // 计算pHYs chunk的数据
+                    // DPI转换为pixels per meter: 1英寸 = 0.0254米
+                    const pixelsPerMeter = Math.round(dpi / 0.0254);
+
+                    // 创建pHYs chunk数据
+                    const physChunk = new Uint8Array(25); // 4(长度) + 4(类型) + 9(数据) + 4(CRC) + 4(下一个chunk的长度标记)
+
+                    // Length: 9字节
+                    physChunk[0] = 0;
+                    physChunk[1] = 0;
+                    physChunk[2] = 0;
+                    physChunk[3] = 9;
+
+                    // Chunk type: pHYs
+                    physChunk[4] = 112; // 'p'
+                    physChunk[5] = 72;  // 'H'
+                    physChunk[6] = 89;  // 'Y'
+                    physChunk[7] = 115; // 's'
+
+                    // Pixels per unit, X axis (4 bytes, big-endian)
+                    physChunk[8] = (pixelsPerMeter >> 24) & 0xFF;
+                    physChunk[9] = (pixelsPerMeter >> 16) & 0xFF;
+                    physChunk[10] = (pixelsPerMeter >> 8) & 0xFF;
+                    physChunk[11] = pixelsPerMeter & 0xFF;
+
+                    // Pixels per unit, Y axis (4 bytes, big-endian)
+                    physChunk[12] = (pixelsPerMeter >> 24) & 0xFF;
+                    physChunk[13] = (pixelsPerMeter >> 16) & 0xFF;
+                    physChunk[14] = (pixelsPerMeter >> 8) & 0xFF;
+                    physChunk[15] = pixelsPerMeter & 0xFF;
+
+                    // Unit specifier: 1 = meter
+                    physChunk[16] = 1;
+
+                    // 计算CRC (对类型和数据进行CRC32)
+                    const crcData = physChunk.slice(4, 17);
+                    const crc = crc32(crcData);
+                    physChunk[17] = (crc >> 24) & 0xFF;
+                    physChunk[18] = (crc >> 16) & 0xFF;
+                    physChunk[19] = (crc >> 8) & 0xFF;
+                    physChunk[20] = crc & 0xFF;
+
+                    // 找到IHDR chunk后的位置（PNG签名8字节 + IHDR chunk大小）
+                    // IHDR chunk总是第一个，长度固定为13字节数据
+                    const ihdrChunkSize = 4 + 4 + 13 + 4; // 长度 + 类型 + 数据 + CRC = 25字节
+                    const insertPosition = 8 + ihdrChunkSize;
+
+                    // 创建新的PNG数据
+                    const newPNG = new Uint8Array(uint8Array.length + 21); // 原长度 + pHYs chunk大小(不含最后4字节)
+
+                    // 复制PNG签名和IHDR chunk
+                    newPNG.set(uint8Array.slice(0, insertPosition), 0);
+
+                    // 插入pHYs chunk
+                    newPNG.set(physChunk.slice(0, 21), insertPosition);
+
+                    // 复制剩余的chunks
+                    newPNG.set(uint8Array.slice(insertPosition), insertPosition + 21);
+
+                    // 创建新的Blob
+                    const newBlob = new Blob([newPNG], { type: 'image/png' });
+
+                    console.log(`✅ PNG DPI已设置为 ${dpi} (${pixelsPerMeter} pixels/meter)`);
+                    resolve(newBlob);
+
+                } catch (error) {
+                    console.error('设置PNG DPI时出错:', error);
+                    reject(error);
+                }
+            };
+
+            reader.onerror = reject;
+            reader.readAsArrayBuffer(blob);
+        });
+    }
+
+    /**
+     * CRC32校验算法（用于PNG chunk）
+     */
+    function crc32(data) {
+        let crc = 0xFFFFFFFF;
+
+        // CRC table
+        const crcTable = [];
+        for (let n = 0; n < 256; n++) {
+            let c = n;
+            for (let k = 0; k < 8; k++) {
+                c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+            }
+            crcTable[n] = c;
+        }
+
+        // 计算CRC
+        for (let i = 0; i < data.length; i++) {
+            crc = crcTable[(crc ^ data[i]) & 0xFF] ^ (crc >>> 8);
+        }
+
+        return crc ^ 0xFFFFFFFF;
+    }
+
+    /**
+     * 高质量截图功能（论文专用版本，自动隐藏所有UI）
+     * @param {Cesium.Viewer} viewer - Cesium viewer对象
+     * @param {string} resolution - 分辨率设置 (如 "1920x1080", "5400x3600@600" 或 "current")
+     * @param {string} filename - 保存的文件名（不含扩展名）
+     */
+    function captureHighResScreenshot(viewer, resolution, filename) {
+        try {
+            console.log('正在生成高清截图（隐藏所有UI）...');
+
+            // ===== 步骤1: 隐藏所有UI元素 =====
+            const uiElements = {
+                altitudeControlPanel: document.getElementById('altitudeControlPanel'),
+                paperModePanel: document.getElementById('paperModePanel'),
+                cesiumToolbar: document.querySelector('.cesium-viewer-toolbar'),
+                cesiumAnimation: document.querySelector('.cesium-viewer-animationContainer'),
+                cesiumTimeline: document.querySelector('.cesium-viewer-timelineContainer'),
+                cesiumBottomContainer: document.querySelector('.cesium-viewer-bottom'),
+                cesiumCredit: document.querySelector('.cesium-credit-logoContainer')
+            };
+
+            // 保存原始显示状态
+            const originalDisplayStates = {};
+            for (const key in uiElements) {
+                if (uiElements[key]) {
+                    originalDisplayStates[key] = uiElements[key].style.display;
+                    uiElements[key].style.display = 'none';
+                }
+            }
+
+            // 隐藏FPS显示器
+            const originalFpsShow = viewer.scene.debugShowFramesPerSecond;
+            viewer.scene.debugShowFramesPerSecond = false;
+
+            console.log('所有UI元素已隐藏');
+
+            // ===== 步骤2: 解析分辨率和DPI设置 =====
+            const originalWidth = viewer.canvas.width;
+            const originalHeight = viewer.canvas.height;
+
+            let targetWidth, targetHeight, targetDPI = null;
+
+            // 解析目标分辨率（支持 "WIDTHxHEIGHT@DPI" 格式）
+            if (resolution === 'current') {
+                targetWidth = originalWidth;
+                targetHeight = originalHeight;
+            } else {
+                // 检查是否包含DPI设置 (如 "5400x3600@600")
+                const dpiMatch = resolution.match(/^(\d+)x(\d+)@(\d+)$/);
+                if (dpiMatch) {
+                    targetWidth = parseInt(dpiMatch[1]);
+                    targetHeight = parseInt(dpiMatch[2]);
+                    targetDPI = parseInt(dpiMatch[3]);
+                    console.log(`目标分辨率: ${targetWidth}x${targetHeight}, DPI: ${targetDPI}`);
+                } else {
+                    // 传统格式 "WIDTHxHEIGHT"
+                    const [width, height] = resolution.split('x').map(Number);
+                    targetWidth = width;
+                    targetHeight = height;
+                    console.log(`目标分辨率: ${targetWidth}x${targetHeight}`);
+                }
+            }
+
+            // 如果需要更改分辨率
+            if (targetWidth !== originalWidth || targetHeight !== originalHeight) {
+                viewer.canvas.width = targetWidth;
+                viewer.canvas.height = targetHeight;
+                viewer.scene.camera.frustum.aspectRatio = targetWidth / targetHeight;
+                viewer.scene.render();
+            }
+
+            // ===== 步骤3: 等待渲染并截图 =====
+            setTimeout(() => {
+                try {
+                    // 多次渲染确保画面稳定
+                    viewer.scene.render();
+                    viewer.scene.render();
+                    viewer.scene.render();
+
+                    // 从canvas获取图片数据
+                    const canvas = viewer.scene.canvas;
+
+                    // 转换为Blob并下载（支持DPI设置）
+                    canvas.toBlob(async function(blob) {
+                        try {
+                            let finalBlob = blob;
+
+                            // ===== 步骤4: 如果指定了DPI，修改PNG元数据 =====
+                            if (targetDPI !== null) {
+                                console.log(`正在设置PNG DPI为: ${targetDPI}...`);
+                                finalBlob = await setPNGDPI(blob, targetDPI);
+                            }
+
+                            // ===== 步骤5: 恢复所有设置 =====
+
+                            // 恢复canvas大小
+                            if (targetWidth !== originalWidth || targetHeight !== originalHeight) {
+                                viewer.canvas.width = originalWidth;
+                                viewer.canvas.height = originalHeight;
+                                viewer.scene.camera.frustum.aspectRatio = originalWidth / originalHeight;
+                                viewer.scene.render();
+                            }
+
+                            // 恢复UI显示
+                            for (const key in uiElements) {
+                                if (uiElements[key]) {
+                                    uiElements[key].style.display = originalDisplayStates[key];
+                                }
+                            }
+
+                            // 恢复FPS显示器
+                            viewer.scene.debugShowFramesPerSecond = originalFpsShow;
+
+                            console.log('UI元素已恢复显示');
+
+                            // ===== 步骤6: 下载图片 =====
+                            const url = URL.createObjectURL(finalBlob);
+                            const link = document.createElement('a');
+                            link.href = url;
+                            link.download = `${filename}.png`;
+
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+
+                            setTimeout(() => URL.revokeObjectURL(url), 100);
+
+                            // 计算实际尺寸（英寸）
+                            let infoMessage = `截图已成功保存！\n\n文件名: ${filename}.png\n分辨率: ${targetWidth}x${targetHeight}像素`;
+                            if (targetDPI) {
+                                const widthInches = (targetWidth / targetDPI).toFixed(2);
+                                const heightInches = (targetHeight / targetDPI).toFixed(2);
+                                infoMessage += `\nDPI: ${targetDPI}`;
+                                infoMessage += `\n实际尺寸: ${widthInches} × ${heightInches} 英寸`;
+                                infoMessage += `\n\n✅ 此图像适合直接用于论文发表！`;
+                            } else {
+                                infoMessage += `\n\n提示：截图为纯白背景，仅显示3D建筑模型`;
+                            }
+
+                            console.log(`✅ 截图已保存为: ${filename}.png`);
+                            alert(infoMessage);
+
+                        } catch (error) {
+                            console.error('处理截图时出错:', error);
+
+                            // 恢复设置
+                            if (targetWidth !== originalWidth || targetHeight !== originalHeight) {
+                                viewer.canvas.width = originalWidth;
+                                viewer.canvas.height = originalHeight;
+                                viewer.scene.camera.frustum.aspectRatio = originalWidth / originalHeight;
+                                viewer.scene.render();
+                            }
+
+                            // 恢复UI
+                            for (const key in uiElements) {
+                                if (uiElements[key]) {
+                                    uiElements[key].style.display = originalDisplayStates[key];
+                                }
+                            }
+                            viewer.scene.debugShowFramesPerSecond = originalFpsShow;
+
+                            alert('处理截图时出错: ' + error.message);
+                        }
+                    }, 'image/png', 1.0); // 最高质量PNG
+
+                } catch (error) {
+                    console.error('截图过程出错:', error);
+
+                    // 恢复设置
+                    if (targetWidth !== originalWidth || targetHeight !== originalHeight) {
+                        viewer.canvas.width = originalWidth;
+                        viewer.canvas.height = originalHeight;
+                        viewer.scene.camera.frustum.aspectRatio = originalWidth / originalHeight;
+                        viewer.scene.render();
+                    }
+
+                    // 恢复UI
+                    for (const key in uiElements) {
+                        if (uiElements[key]) {
+                            uiElements[key].style.display = originalDisplayStates[key];
+                        }
+                    }
+                    viewer.scene.debugShowFramesPerSecond = originalFpsShow;
+
+                    alert('截图失败，请重试！\n错误: ' + error.message);
+                }
+            }, 800); // 等待800ms确保渲染完全完成
+
+        } catch (error) {
+            console.error('截图功能出错:', error);
+            alert('截图功能出错: ' + error.message);
+        }
+    }
+
+    // 在tileset加载完成后初始化论文模式控制面板
+    tileset.readyPromise.then(function() {
+        // 等待altitudeImageManager初始化后再初始化论文模式
+        setTimeout(() => {
+            initializePaperModePanel();
+            console.log('论文模式控制面板已初始化');
+        }, 1000);
+    });
 
 </script>
 
